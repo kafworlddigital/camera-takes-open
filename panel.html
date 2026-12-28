@@ -1,0 +1,285 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Camera Takes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{color:#f3f5f8;background:#101315;font:15px -apple-system,BlinkMacSystemFont,sans-serif;margin:0}main{max-width:1190px;margin:auto;padding:26px 32px 50px}
+header,nav,.line,footer,.action{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,footer,.line{justify-content:space-between}header{padding-bottom:20px;border-bottom:1px solid #303539}strong{font-weight:620}header strong{font-size:20px;letter-spacing:-.6px}h1{font-size:32px;letter-spacing:-.9px;line-height:1.15;margin:22px 0 8px}h2{font-size:19px;letter-spacing:-.4px;margin:20px 0 10px}p{color:#b9c2ca;line-height:1.45;font-size:15px;margin:6px 0 15px}small,.light{color:#aeb9c1;font-size:13px;line-height:1.55}button,input,select,a{font:540 14px -apple-system,sans-serif;letter-spacing:-.15px}
+button,select,input,a{display:inline-flex;align-items:center;justify-content:center;color:#f9fafc;background:#252b30;padding:10px 15px;border:1px solid #394247;border-radius:9px;text-decoration:none}button,a,select{cursor:pointer}button:hover,a:hover{filter:brightness(1.24)}button:disabled{opacity:.5;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #9ccbff}
+.primary{color:#101923;background:#9ccbff;font-weight:650;border-color:#9ccbff}.danger{background:#ff9c90;color:#320f0b;font-weight:650;border-color:transparent}.plain{background:transparent;color:#9ccbff;padding:6px 2px;border:none}.warning{color:#ffbc99}
+#state{color:#8ee3ce;font-size:13px;letter-spacing:1.3px;font-weight:650;text-transform:uppercase}#state:before{content:"";display:inline-block;background:currentColor;border-radius:50%;width:.7em;height:.7em;margin-right:8px}.active #state{color:#ff9983}#clock{font-size:29px;font-weight:560;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.stage{position:relative;background:#07090b;border-radius:13px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}.stage span{color:#a2adb3;font-weight:500}.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#050607}video:not(.show){display:none}
+figcaption{margin:10px 0 17px;display:flex;align-items:center;gap:12px;min-height:23px}meter{accent-color:#9ccbff;width:100px}aside{margin-top:20px;border-top:1px solid #31383c;padding-top:16px}#note{max-width:440px;width:60%}#msg{font-weight:550;color:#ffcd9d;min-height:16px;margin:8px 0}#health{color:#9ccbff}#controls{padding:4px 0 8px}#rows .line{border-top:1px solid #282d31;padding:11px 0}.line button{padding:8px 12px;font-size:13px}summary{cursor:pointer;color:#9ccbff;margin:15px 0}.info{padding-top:8px;max-width:780px}[hidden]{display:none!important}
+@media(max-width:760px){main{padding:14px}.row{grid-template-columns:1fr}.stage{max-height:235px}h1{font-size:26px}}
+</style>
+<main>
+<header><nav><strong>Camera Takes</strong><span id="state">Off</span></nav><nav><button id="open">Saved takes</button><button id="test">Run checks</button></nav></header>
+<div class="line"><h1 id="title">Ready when you are</h1><span id="clock">00:00</span></div>
+<p id="guide">Ask everyone for permission first. Preview the camera and microphone, then add a second view if needed.</p>
+<section class="row">
+<div><div class="stage"><span>Camera and microphone off</span><video muted playsinline autoplay id="a"></video></div><figcaption><strong>Camera</strong><meter min="0" max=".12" value="0" id="meter"></meter><small id="level">Mic off</small></figcaption></div>
+<div><div class="stage"><span>Optional second view</span><video muted playsinline autoplay id="b"></video></div><figcaption><strong>Second view</strong><small id="source">Tab audio excluded</small></figcaption></div>
+</section>
+<nav id="controls">
+<button class="primary" id="prepare" disabled>Preview camera</button>
+<button id="share" hidden>Choose second tab</button>
+<select id="limit" aria-label="Time limit"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option><option value="1800">30 minutes</option></select>
+<button id="record" hidden class="primary">Start recording</button><button id="stop" class="danger" hidden>Close preview</button><span id="health"></span>
+</nav>
+<nav id="bookmark" hidden><input type="text" maxlength="160" id="note" placeholder="Marker label" aria-label="Manual playback note"><button id="mark">Mark this moment</button></nav>
+<div id="msg" role="status"></div>
+<aside><strong>Spoken Notes Local</strong> &nbsp; <span class="light" id="sn" aria-live="polite"></span>
+<p class="light">Saved takes link to overlapping notes by ID and time only. The notebook runs independently. Stop its microphone in that app.</p></aside>
+<div class="line"><h2>Recent takes</h2><small id="free"></small></div><div id="rows"></div>
+<nav id="pages" hidden aria-label="Take history">
+ <button id="newer" disabled>Newer takes</button>
+ <span id="page" aria-live="polite"></span>
+ <button id="older" disabled>Older takes</button>
+</nav>
+<details><summary>Files, privacy and recovery</summary><div class="info">
+<p>The microphone records your surroundings. The second view records all visible content in one selected tab, without its audio. Keep that tab on the intended camera. Stop &amp; save or Esc releases the recorder’s devices. Stop any other camera app separately.</p>
+<p>Movies → Camera Takes holds the original WebM files. Closing this tab early can lose the last seconds. If FFmpeg is available, Recover makes separate copies of interrupted recordings. The combined review uses one microphone track. A delayed feed can make the two views appear out of sync.</p>
+<p>When the local Clips folder is available, a saved take gets Time links.json even if no notes match. Use Refresh links for late notes. Interrupted and partially recovered takes have no reliable end time and get no links.</p>
+<p>Audio links use the file name and duration from its header. Typed notes have a single timestamp. Manual markers stay in the take. Run checks uses synthetic data and leaves your devices off.</p></div></details>
+</main>
+<script>
+const $=id=>document.getElementById(id), sleep=t=>new Promise(r=>setTimeout(r,t))
+let state='off',a,b,ctx,an,peak=0,meter,clock,session,startAt,limit,rec=[],sid,flags=new Set(),revision=0,pending=0,done=0,sourceTime=[],quietSince
+async function api(path,r={},timeout=20000){
+ const raw=r instanceof Blob
+ const res=await fetch(path,{method:"POST",body:raw?r:JSON.stringify(r),signal:AbortSignal.timeout(timeout)})
+ const j=await res.json()
+ if(!res.ok)throw Error(j.error||'unavailable')
+ return j
+}
+const msg=m=>$('msg').innerText=m
+const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0')
+const show=(id,yes)=>$(id).hidden=!yes
+function render(s,title,guide){
+ if(s!=='off'){historyPages.length=1;show('pages',false)}
+ state=s;if(s!=='off')$('rows').replaceChildren();$("state").innerText=s;$("title").innerText=title;$("guide").innerText=guide
+ document.title=(s==='recording'?'● Recording · ':'')+'Camera Takes'
+ document.body.classList.toggle('active',s==='recording')
+ show('prepare',s==='off');show('record',s==='preview');show('share',s==='preview');show('stop',['preview','recording','waiting','starting'].includes(s));show('bookmark',s==='recording')
+ $('limit').disabled=!['off','preview'].includes(s)
+ $('stop').innerText=s==='recording'?'Stop & save':'Close preview'
+ $('test').disabled=s!=='off'
+}
+function disconnect(stream){if(stream)stream.getTracks().forEach(t=>{t.onended=null;t.stop()})}
+function clear(){
+ clearInterval(meter);clearInterval(clock);disconnect(a);disconnect(b);a=b=null
+ for(const v of [$('a'),$('b')]){v.srcObject=null;v.className=''}
+ if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
+ $('meter').value=0;$('level').innerText='Mic off';$('source').innerText='Tab audio excluded';$('health').innerText=''
+}
+function observe(video,stream){
+ video.srcObject=stream;video.className='show';video.play().catch(()=>{})
+ stream.getTracks().forEach(t=>t.onended=()=>{
+  if(stream!==a&&stream!==b)return
+  const second=stream===b
+  if(second&&state==='preview'){
+   disconnect(b);b=null;video.srcObject=null;video.className=''
+   $('source').innerText='Tab sharing ended'
+   msg('The first preview is still on. Choose the live tab again or record one view.')
+   return
+  }
+  flags.add(second?'tab ended':'input ended')
+  end(second?'tab ended':'input ended')
+ })
+}
+async function prepare(){
+ if(!controlling||state!=='off')return
+ const own=++revision;msg('');$('clock').innerText='00:00';peak=0
+ render('waiting','Waiting for permission','Allow your camera and microphone in Chrome for a live preview.')
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:true})
+  if(own!==revision){disconnect(stream);return}
+  a=stream;observe($('a'),a);ctx=new AudioContext();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(a).connect(an);ctx.resume()
+  let buf=new Float32Array(1024);quietSince=performance.now()
+  meter=setInterval(()=>{an.getFloatTimeDomainData(buf);let v=Math.sqrt(buf.reduce((s,y)=>s+y*y,0)/buf.length);peak=Math.max(peak,v);if(v>.006)quietSince=performance.now();$('meter').value=v;$('level').innerText=performance.now()-quietSince>6000?'Very quiet · check mic':'Mic on'},85)
+  render('preview','Check the picture and sound','Start now or choose a second camera tab. Only share a tab you have permission to record. Press Esc to release the devices.')
+ }catch(e){if(own!==revision)return;clear();render('off','Check your camera and microphone',e.name==='NotAllowedError'?'Access denied. Check camera and microphone permissions for this page in Chrome and for Chrome in Mac System Settings. Then retry Preview camera.':e.message||'Camera or microphone unavailable.')}
+}
+async function share(){
+ const own=revision
+ try{
+  const s=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:"browser",frameRate:{ideal:25,max:30}},audio:false,preferCurrentTab:false,selfBrowserSurface:"exclude",surfaceSwitching:"exclude",monitorTypeSurfaces:"exclude"})
+  if(own!==revision||state!=='preview'){disconnect(s);return}
+  if(s.getVideoTracks()[0].getSettings().displaySurface!=='browser'){disconnect(s);throw Error()}
+  s.getAudioTracks().forEach(track=>{s.removeTrack(track);track.stop()})
+  disconnect(b);b=s;observe($('b'),b);$('source').innerText='Verify this tab before recording';msg('')
+ }catch{if(own===revision&&state==='preview')msg(b?'The original camera tab is still connected. Keep it open.':'No new tab shared. Choose the browser tab containing your camera.')}
+}
+function recorder(k,stream){
+ const mimeType=['video/webm;codecs=vp8,opus','video/webm'].find(s=>MediaRecorder.isTypeSupported(s))
+ const m=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:8000000,audioBitsPerSecond:128000})
+ const x={m,k,n:0,tail:Promise.resolve(),error:false}
+ x.stopped=new Promise(resolve=>m.onstop=resolve)
+ m.ondataavailable=event=>{
+  if(!event.data.size)return
+  const n=x.n++,id=x.id;if(!id)return
+  if(sid===id)pending++
+  x.tail=x.tail.then(async()=>{
+   if(x.error)return
+   for(let attempt=0;attempt<3;attempt++){
+    try{const j=await api('chunk/'+id+'/'+k+'/'+n,event.data,5500);if(j.next!==n+1)throw Error();if(sid===id)done++;return}
+    catch(e){if(attempt===2||e.message==='space')throw e;await sleep(300)}
+   }
+  }).catch(()=>{x.error=true;if(state==='recording'&&sid===id)end('storage error')}).finally(()=>{if(sid===id)pending--})
+ }
+ m.onerror=()=>{x.captureError=true;if(x.id&&x.id===sid)end('capture error')}
+ return x
+}
+// Stop on a long pause or a step in wall time. Beyond the last good tick
+// the timestamp of a note cannot reliably identify a frame.
+let lastTick,clockGap
+function checkClock(now){
+ if(clockGap)return false
+ const elapsed=now-startAt, wall=Date.now()-Math.round(session*1000)
+ if(now-lastTick>5000||Math.abs(wall-elapsed)>2000){
+  flags.add('timing gap')
+  clockGap={from_ms:Math.floor(lastTick-startAt),wall_ms:wall,elapsed_ms:Math.round(elapsed)}
+  return false
+ }
+ lastTick=now
+ return true
+}
+async function record(){
+ if(state!=='preview')return
+ const own=revision
+ if(!a||$('a').readyState<2||(b&&$('b').readyState<2)){msg('Wait for each picture to appear, then try again.');return}
+ msg('');flags=new Set();peak=0;pending=done=0;rec=[];sid=null
+ limit=Number($('limit').value)
+ render('starting','Starting…','Check that everyone in view agrees. Esc cancels.')
+ try{
+  rec=[recorder('front',a)]
+  if(b)rec.push(recorder('second',new MediaStream([b.getVideoTracks()[0],a.getAudioTracks()[0]])))
+  await ctx.resume()
+  if(own!==revision)return
+  const x=await api('start',{at:Date.now()/1000,tracks:rec.map(r=>r.k)})
+  if(own!==revision)return
+  sid=x.sid;startAt=performance.now();session=Date.now()/1000;lastTick=startAt;clockGap=null
+  for(let r of rec){r.id=sid;r.m.start(1000)}
+  render('recording','Recording','Press Esc or Stop & save to finish now. The timer stops automatically at '+fmt(limit)+'.')
+  sourceTime=rec.map(()=>[0,startAt])
+  clock=setInterval(()=>{
+   const now=performance.now(),t=(now-startAt)/1000
+   if(!checkClock(now)){end('timing gap');return}
+   $('clock').innerText=fmt(t)+' / '+fmt(limit)
+   $('health').innerText=done?done+' parts saved':'Waiting for first save'
+   if(pending>7){flags.add('slow disk');msg('Saving is slow. The recorder will stop if the queue keeps growing.')}
+   if(pending>15){end('slow disk');return}
+   if(t>6&&rec.some(x=>x.n===0)){flags.add('stalled');msg('A recorder delivered no video parts. Check the inputs before starting again.');end('no data');return}
+   rec.forEach((r,i)=>{const v=$(i?'b':'a');const cur=v.getVideoPlaybackQuality().totalVideoFrames;let old=sourceTime[i];if(cur!==old[0])sourceTime[i]=[cur,now];else if(!document.hidden&&now-old[1]>3000){flags.add('stalled');msg('Picture may have stopped. Check both views.')}})
+   if(t>=limit)end('time limit')
+  },230)
+ }catch(e){if(own!==revision)return;for(const r of rec)if(r.m.state!=='inactive')r.m.stop();clear();render('off','Could not begin',e.message==='space'?'Free some space on the Mac before recording.':'Check the inputs or relaunch Camera Takes.')}
+}
+async function end(reason='manual'){
+
+ if(state==='off'||state==='saving')return
+ revision++
+ if(state!=='recording'){clear();render('off','Preview off',reason==='input ended'||reason==='tab ended'?'An input disconnected. Check the camera and microphone, then preview again.':'No take was recorded.');return}
+ const now=performance.now()
+ checkClock(now)
+ const duration=(now-startAt)/1000
+ render('saving','Saving the last seconds…','The camera and microphone are off. Keep this tab open while the files finish.')
+ if(peak<.006)flags.add('quiet');if(duration<2)flags.add('short take')
+ for(const r of rec)if(r.m.state!=='inactive')r.m.stop()
+ clear()
+ try{
+  await Promise.race([Promise.all(rec.map(x=>x.stopped)),sleep(4200).then(()=>{throw Error()})])
+  await Promise.all(rec.map(r=>r.tail))
+  if(rec.some(r=>r.error||r.captureError))throw Error()
+  await api('finish',{sid,at:session,counts:Object.fromEntries(rec.map(x=>[x.k,x.n])),duration,flags:[...flags],reason,clockGap})
+  const guide=clockGap?'Recording stopped after a pause or clock change. Check the ending. Links stop at the last reliable time.':
+   reason==='tab ended'?'Sharing ended, so recording stopped. Check the original views in Saved takes. Share the live tab again for a new take.':
+   reason==='input ended'?'The camera or microphone disconnected. Check the saved files and preview again.':
+   'Find your files in Saved takes. Each view keeps its original video. Refresh links after nearby notes are saved.'
+  render('off','Take saved · '+fmt(duration),guide)
+  msg([...flags].join(' · '));$('note').value=''
+ }catch{render('off','Check the saved parts','Open Saved takes. If the session is marked open, use Recover after writes have stopped. Some seconds may be missing.')}
+ update()
+}
+function btn(title,fn){const b=document.createElement('button');b.innerText=title;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){msg(e.message==='busy'?'Wait at least 15 seconds after the last save, then retry.':'Check unavailable. Reopen Camera Takes if needed.')}finally{b.disabled=false}};return b}
+const historyPages=[null]
+let olderCursor=null, healthRequest=0
+$('older').onclick=()=>{
+ if(state!=='off'||!olderCursor)return
+ historyPages.push(olderCursor);update()
+}
+$('newer').onclick=()=>{
+ if(state!=='off'||historyPages.length<2)return
+ historyPages.pop();update()
+}
+async function update(){
+ const request=++healthRequest
+ const before=historyPages[historyPages.length-1]
+ $('older').disabled=$('newer').disabled=true
+ try{
+ const j=await api('health',{before})
+ if(request!==healthRequest||before!==historyPages[historyPages.length-1])return
+ $('sn').innerText=j.notes?'Local clips folder detected':'Optional · no local clips folder';$('free').innerText=j.free+' GB available · '+(j.ffmpeg?'FFmpeg ready':'Original files only')
+ if(j.free<2.5&&state==='recording')end('low space')
+ if(state!=='off'){$('rows').replaceChildren();return}
+ olderCursor=j.before
+ $('newer').disabled=historyPages.length===1
+ $('older').disabled=!olderCursor
+ $('page').innerText='Page '+historyPages.length
+ show('pages',!!olderCursor||historyPages.length>1)
+ $('rows').replaceChildren()
+ for(const x of j.rows){
+  let div=document.createElement('div'),info=document.createElement('div'),nav=document.createElement('nav');div.className='line';info.className='light'
+  let when=x.sid.slice(0,15).replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/,'$3/$2/$1  $4:$5:$6')
+  let words=[when,x.state==='open'?'Open or interrupted':x.state,x.seconds?fmt(x.seconds):'',x.review?'Review '+x.review:'',...(x.flags||[])]
+  if(x.notes!==undefined)words.push(x.notes+' linked notes')
+  if(x.state==='partial'){
+   words.push('Ending uncertain')
+   if(x.recovered.length)words.push('Recovered '+x.recovered.join(' and '))
+   if(x.missing.length)words.push('No recovery for '+x.missing.join(' and '))
+  }
+  if(x.linkUntil!==undefined)words.push('Links before '+(x.linkUntil/1000).toFixed(3)+' s only')
+  info.innerText=words.filter(Boolean).join('  ·  ');let data={sid:x.sid}
+  if(j.notes&&x.state==='saved')nav.append(btn('Refresh links',async()=>{await api('link',data);await update()}))
+  if(j.ffmpeg&&x.state==='open')nav.append(btn('Recover',async()=>{let res=await api('recover',data,195000);msg(res.count?'Recovered '+res.count+' file(s). Check the end.':'No playable parts found.');await update()}))
+  nav.append(btn('Show files',()=>api('folder',data)))
+  div.append(info,nav);$('rows').append(div)
+ }
+ if(!j.rows.length)$('rows').innerText=before?'No older takes remain. Choose Newer takes.':'No new takes yet. Saved takes opens your Movies folder.'
+ }catch{msg('The local helper is unavailable. Run Camera Takes.command again, then check Recent takes.')}
+}
+$('open').onclick=()=>api('folder')
+$('prepare').onclick=prepare;$('record').onclick=record;$('share').onclick=share;$('stop').onclick=()=>end()
+$('test').onclick=async()=>{$('test').disabled=true;try{await api('test');msg('Storage, sequence and note timing checks passed. Preview to check real inputs.')}catch{msg('Checks failed. Check disk space and relaunch.')}finally{$('test').disabled=state!=='off'}}
+$('mark').onclick=async()=>{if(state!=='recording'||!$('note').value.trim())return;try{await api('marker',{sid,at:(performance.now()-startAt)/1000,label:$('note').value});$('note').value='';msg('Manual playback marker saved.')}catch{msg('Marker not saved.')}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')end();if(e.key==='Enter'&&document.activeElement===$('note'))$('mark').click()})
+window.addEventListener('pagehide',()=>{revision++;clear()})
+window.onbeforeunload=e=>{if(['recording','saving'].includes(state)){e.preventDefault();e.returnValue=''}}
+const channel=new BroadcastChannel('takes-'+location.pathname)
+let controlling=false,releaseLock,heartbeat,waitingSwitch=false
+function elsewhere(message){
+ for(const node of document.querySelectorAll('main > *'))if(node.id!=='elsewhere')node.hidden=true
+ let box=$('elsewhere')
+ if(!box){
+   box=document.createElement('section');box.id='elsewhere';document.querySelector('main').append(box)
+   box.innerHTML='<h1>Camera Takes is open in another tab</h1><p></p><nav></nav>'
+   box.querySelector('nav').append(btn('Use this tab',()=>location.reload()),btn('Stop the other take',()=>channel.postMessage('stop')))
+ }
+ box.querySelector('p').innerText=message
+}
+channel.onmessage=e=>{
+ if(!controlling){
+  if(e.data==='busy')elsewhere('The original tab still controls the devices. Stop it here before switching tabs.')
+  if(e.data==='released'&&waitingSwitch)location.reload()
+  if(e.data==='stopped')elsewhere('That take has stopped. Choose Use this tab to continue.')
+  return
+ }
+ if(e.data==='switch'&&state==='off'){
+   controlling=false;clearInterval(heartbeat);releaseLock();elsewhere('The other tab has the controls. This tab can be closed.')
+   setTimeout(()=>channel.postMessage('released'),120)
+ }else if(e.data==='switch')channel.postMessage('busy')
+ else if(e.data==='stop')end().then(()=>channel.postMessage('stopped'))
+}
+navigator.locks.request('camera-takes-controller',{ifAvailable:true},async permission=>{
+ if(!permission){waitingSwitch=true;elsewhere('Checking the current recorder…');channel.postMessage('switch');return}
+ controlling=true;$('prepare').disabled=false;update();heartbeat=setInterval(update,7000);await new Promise(resolve=>releaseLock=resolve)
+})
+</script></html>
